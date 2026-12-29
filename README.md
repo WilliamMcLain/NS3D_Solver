@@ -49,6 +49,17 @@ trivial trilinear sampling) at the cost of a known checkerboard-mode risk in the
 on some problems. If you hit visible checkerboarding, a staggered grid is the standard fix —
 not implemented here, documented as a known limitation.
 
+**Known limitation found while bringing up CI**: with a solid obstacle (duct wall) present,
+the velocity field's divergence near the solid/fluid interface is not driven to the same
+near-zero level as in open space. Forcing velocity to exactly zero inside solid cells (true
+no-slip) means those cells are *not* computed from the same `u* - (dt/rho)*grad(p)` correction
+as fluid cells, which breaks — exactly at cells adjacent to a wall — the algebraic identity
+that makes the pressure solve's compact Laplacian consistent with the divergence it's meant to
+cancel. `tests/test_divergence_free.c` splits on this: the no-obstacle case is a strict,
+near-machine-precision check on the core algorithm; the duct case only checks the error stays
+bounded (not exactly zero), and documents why. A cut-cell or ghost-fluid immersed-boundary
+method removes this; not implemented here (see "Scope and limitations" below and `ns3d_bc.c`).
+
 ### Actuator disk rotor
 
 A rotor is represented as a body force spread over a thin disk-shaped region
