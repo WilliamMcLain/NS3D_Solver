@@ -25,3 +25,19 @@ jobs:
         run: |
           make all examples
           make test
+
+  duct-demo:
+    # Runs the duct/rotor example (sized to finish in roughly a minute, see
+    # examples/duct_rotor_demo.c) and uploads its VTK output as a build artifact, so the flow
+    # field can be rendered without a local C compiler.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run the duct/rotor example
+        run: |
+          make all examples
+          ./examples/duct_rotor_demo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: duct_rotor_demo-vtk
+          path: duct_rotor_demo.vtk
