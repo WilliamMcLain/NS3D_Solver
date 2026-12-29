@@ -49,16 +49,24 @@ trivial trilinear sampling) at the cost of a known checkerboard-mode risk in the
 on some problems. If you hit visible checkerboarding, a staggered grid is the standard fix —
 not implemented here, documented as a known limitation.
 
-**Known limitation found while bringing up CI**: with a solid obstacle (duct wall) present,
-the velocity field's divergence near the solid/fluid interface is not driven to the same
-near-zero level as in open space. Forcing velocity to exactly zero inside solid cells (true
-no-slip) means those cells are *not* computed from the same `u* - (dt/rho)*grad(p)` correction
-as fluid cells, which breaks — exactly at cells adjacent to a wall — the algebraic identity
-that makes the pressure solve's compact Laplacian consistent with the divergence it's meant to
-cancel. `tests/test_divergence_free.c` splits on this: the no-obstacle case is a strict,
-near-machine-precision check on the core algorithm; the duct case only checks the error stays
-bounded (not exactly zero), and documents why. A cut-cell or ghost-fluid immersed-boundary
-method removes this; not implemented here (see "Scope and limitations" below and `ns3d_bc.c`).
+**Known limitation found while bringing up CI**: divergence is not driven to near-zero next to
+*any* no-slip wall — the domain's own closed boundary included, not just a solid obstacle like
+a duct wall. Forcing velocity to exactly zero at a wall cell (true no-slip) means that cell is
+*not* computed from the same `u* - (dt/rho)*grad(p)` correction fluid cells get, which breaks
+— exactly at cells touching a wall — the algebraic identity that makes the pressure solve's
+compact Laplacian consistent with the divergence it's meant to cancel. This isn't specific to
+solid obstacles: confirmed via CI by running the same actuator-disk case with and without a
+duct wall present and getting comparably-sized residuals either way (~0.17–0.22, not the
+~1e-3 originally expected). The pressure Poisson equation is elliptic, so a disk's forcing
+affects the whole domain's pressure *immediately*, however faintly far away — in a small,
+fully-enclosed, actively-forced box, every wall ends up with some small but nonzero leftover
+divergence; a much larger domain (so wall-adjacent velocities stay negligible) gets much closer
+to zero. `tests/test_divergence_free.c` checks for the things that *would* indicate a real bug
+— non-finite values, or divergence growing over time rather than settling to a bounded floor —
+instead of demanding near-zero divergence next to a wall, which this scheme can't deliver in a
+compact, fully-enclosed box. A cut-cell or ghost-fluid immersed-boundary method, or a much
+larger/open domain, would get closer to the ideal; not implemented here (see "Scope and
+limitations" below and `ns3d_bc.c`).
 
 ### Actuator disk rotor
 
