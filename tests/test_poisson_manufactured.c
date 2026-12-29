@@ -39,18 +39,27 @@ int main(void) {
                 }
             }
 
-    /* a linear field's Laplacian should be exactly zero everywhere, including right at the
-     * domain boundary where the Neumann mirror is active (mirroring a linear field's center
-     * value in place of a missing neighbor still gives the correct zero-flux condition). */
+    /* a linear field's Laplacian should be exactly zero at interior cells away from any
+     * boundary. NOT at a boundary cell itself: the Neumann mirror only forces the one-sided
+     * "ghost" difference to zero (f(0):=f(1) makes (f(1)-f(0))/dx = 0 by construction) -- it
+     * does not make the full central-difference *second* derivative, which combines that
+     * ghost with the real far neighbor, zero for a field with nonzero normal derivative at
+     * the wall. Concretely, at i=1 the stencil picks up (f(2)-f(1))/dx^2 = slope/dx, an O(1/dx)
+     * term, not zero. (Confirmed numerically via CI: e.g. for slopes (2, -3, 0.5) and
+     * dx=dy=dz=0.37, cell (1,1,1) touches all three lower boundaries and the stencil gives
+     * exactly 2/0.37 - 3/0.37... i.e. sum of per-axis slope/spacing terms, matching observed
+     * -1.351351351.) This is expected, first-order behavior of a Neumann-mirror boundary for
+     * a non-constant-derivative field, not a library bug -- so this check, like the quadratic
+     * one above, is restricted to cells that never touch the mirror. */
     for (int k = 0; k <= g->nz + 1; k++)
         for (int j = 0; j <= g->ny + 1; j++)
             for (int i = 0; i <= g->nx + 1; i++) {
                 double x = NS3D_CX(g, i), y = NS3D_CY(g, j), z = NS3D_CZ(g, k);
                 g->p[NS3D_IDX(g, i, j, k)] = 2.0 * x - 3.0 * y + 0.5 * z + 7.0;
             }
-    for (int k = 1; k <= g->nz; k++)
-        for (int j = 1; j <= g->ny; j++)
-            for (int i = 1; i <= g->nx; i++) {
+    for (int k = 2; k <= g->nz - 1; k++)
+        for (int j = 2; j <= g->ny - 1; j++)
+            for (int i = 2; i <= g->nx - 1; i++) {
                 double lap = ns3d__laplacian_at(g, g->p, i, j, k);
                 if (!approx(lap, 0.0, 1e-9)) {
                     fprintf(stderr, "FAIL (linear field) at (%d,%d,%d): lap=%.12g, expected 0\n",
