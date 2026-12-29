@@ -181,14 +181,18 @@ double ns3d_max_stable_dt(const NS3D_Grid *g, double cfl_safety) {
 }
 
 double ns3d_max_divergence(const NS3D_Grid *g) {
+    /* Backward difference per axis, matching the divergence operator ns3d_poisson.c actually
+     * drives toward zero (see the comment there) -- not the symmetric central difference,
+     * which measures a different, wider-stencil quantity the projection step never targets. */
     double maxd = 0.0;
     for (int k = 1; k <= g->nz; k++)
         for (int j = 1; j <= g->ny; j++)
             for (int i = 1; i <= g->nx; i++) {
                 if (NS3D_SOLID(g, i, j, k)) continue;
-                double dudx = (g->u[NS3D_IDX(g, i + 1, j, k)] - g->u[NS3D_IDX(g, i - 1, j, k)]) / (2 * g->dx);
-                double dvdy = (g->v[NS3D_IDX(g, i, j + 1, k)] - g->v[NS3D_IDX(g, i, j - 1, k)]) / (2 * g->dy);
-                double dwdz = (g->w[NS3D_IDX(g, i, j, k + 1)] - g->w[NS3D_IDX(g, i, j, k - 1)]) / (2 * g->dz);
+                size_t idx = NS3D_IDX(g, i, j, k);
+                double dudx = (g->u[idx] - g->u[NS3D_IDX(g, i - 1, j, k)]) / g->dx;
+                double dvdy = (g->v[idx] - g->v[NS3D_IDX(g, i, j - 1, k)]) / g->dy;
+                double dwdz = (g->w[idx] - g->w[NS3D_IDX(g, i, j, k - 1)]) / g->dz;
                 double d = fabs(dudx + dvdy + dwdz);
                 if (d > maxd) maxd = d;
             }

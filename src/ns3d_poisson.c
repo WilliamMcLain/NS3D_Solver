@@ -60,8 +60,19 @@ static void apply_A(const NS3D_Grid *g, const double *x, double *out) {
 }
 
 int ns3d__poisson_solve(NS3D_Grid *g, double dt, int max_iter, double tol) {
-    /* b = (rho/dt) * div(u*), made compatible (zero mean over fluid cells). c = -b. */
-    double inv2dx = 1.0 / (2.0 * g->dx), inv2dy = 1.0 / (2.0 * g->dy), inv2dz = 1.0 / (2.0 * g->dz);
+    /* b = (rho/dt) * div(u*), made compatible (zero mean over fluid cells). c = -b.
+     *
+     * div(u*) here uses a BACKWARD one-sided difference per axis, not the symmetric central
+     * (i+1,i-1) difference. This is deliberate: composing a backward difference with the
+     * forward difference used for grad(p) in ns3d_project.c reproduces, exactly, the compact
+     * 3-point Laplacian stencil solved for below (D-(D+f) = (f[i+1]-2f[i]+f[i-1])/h^2). Using
+     * the symmetric central difference for both div and grad instead would make the Poisson
+     * equation actually solved (compact Laplacian) inconsistent with the divergence it is
+     * meant to cancel (which would then be the *wide*, 2h-spaced composition) -- the pressure
+     * correction would converge, by CG's own tolerance, to a p that does not zero out the
+     * velocity field's actual divergence. (Caught via the CI-run `test_divergence_free`
+     * failing with max|div| ~ 5.8 even though CG itself reported converging every step.) */
+    double invdx = 1.0 / g->dx, invdy = 1.0 / g->dy, invdz = 1.0 / g->dz;
     double *c = g->div;   /* reuse the div scratch buffer to hold c = -b */
     double mean = 0.0;
     int nfluid = n_fluid_cells(g);
@@ -70,9 +81,9 @@ int ns3d__poisson_solve(NS3D_Grid *g, double dt, int max_iter, double tol) {
             for (int i = 1; i <= g->nx; i++) {
                 size_t idx = NS3D_IDX(g, i, j, k);
                 if (NS3D_SOLID(g, i, j, k)) { c[idx] = 0.0; continue; }
-                double div = (g->u_star[NS3D_IDX(g, i + 1, j, k)] - g->u_star[NS3D_IDX(g, i - 1, j, k)]) * inv2dx
-                           + (g->v_star[NS3D_IDX(g, i, j + 1, k)] - g->v_star[NS3D_IDX(g, i, j - 1, k)]) * inv2dy
-                           + (g->w_star[NS3D_IDX(g, i, j, k + 1)] - g->w_star[NS3D_IDX(g, i, j, k - 1)]) * inv2dz;
+                double div = (g->u_star[idx] - g->u_star[NS3D_IDX(g, i - 1, j, k)]) * invdx
+                           + (g->v_star[idx] - g->v_star[NS3D_IDX(g, i, j - 1, k)]) * invdy
+                           + (g->w_star[idx] - g->w_star[NS3D_IDX(g, i, j, k - 1)]) * invdz;
                 double b = (g->rho / dt) * div;
                 c[idx] = -b;
                 mean += b;
