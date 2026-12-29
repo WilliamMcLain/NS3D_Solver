@@ -24,7 +24,12 @@
  *      which is normal for incompressible flow with no absolute-pressure boundary condition.
  */
 #include <math.h>
+#include <stdio.h>
 #include "ns3d_internal.h"
+
+/* TEMPORARY diagnostic instrumentation to debug the test_divergence_free residual via CI
+ * (no local compiler available) -- remove once the root cause is confirmed and fixed. */
+static int ns3d_debug_step = 0;
 
 static double dot_fluid(const NS3D_Grid *g, const double *a, const double *b) {
     double s = 0.0;
@@ -111,9 +116,13 @@ int ns3d__poisson_solve(NS3D_Grid *g, double dt, int max_iter, double tol) {
             }
     double delta_new = dot_fluid(g, r, r);
     double c_norm2 = dot_fluid(g, c, c);
-    if (c_norm2 < 1e-30) return 0;                      /* b already ~0: u* already divergence-free */
+    if (ns3d_debug_step < 3) {
+        fprintf(stderr, "[ns3d debug] step=%d nfluid=%d mean_b=%.6e c_norm2=%.6e delta_new0=%.6e thresh2=%.6e\n",
+                ns3d_debug_step, nfluid, mean, c_norm2, delta_new, tol * tol * c_norm2);
+    }
+    if (c_norm2 < 1e-30) { ns3d_debug_step++; return 0; } /* b already ~0: u* already divergence-free */
     double thresh2 = tol * tol * c_norm2;
-    if (delta_new <= thresh2) return 0;
+    if (delta_new <= thresh2) { ns3d_debug_step++; return 0; }
 
     int iter;
     for (iter = 1; iter <= max_iter; iter++) {
@@ -142,5 +151,10 @@ int ns3d__poisson_solve(NS3D_Grid *g, double dt, int max_iter, double tol) {
                 }
     }
     int converged = delta_new <= thresh2;
+    if (ns3d_debug_step < 3) {
+        fprintf(stderr, "[ns3d debug] step=%d iters=%d converged=%d delta_new=%.6e\n",
+                ns3d_debug_step, iter, converged, delta_new);
+    }
+    ns3d_debug_step++;
     return converged ? iter : -iter;
 }
