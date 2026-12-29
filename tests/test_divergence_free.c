@@ -31,9 +31,15 @@ int main(void) {
 
     double dt = 2e-4;    /* conservative fixed dt; also cross-checked below against the
                             library's own stability estimate once the flow has spun up */
+    /* The actuator disk's forcing is sharp (on over a few cells, off outside), so div(u*)
+     * is sharply peaked near the disk/duct edges and its norm is large relative to its mean
+     * -- a CG relative tolerance of 1e-6 can satisfy ||r|| <= 1e-6*||c|| in the L2 sense while
+     * still leaving an absolute residual well above 1e-3 in the few worst cells (observed:
+     * max|div| ~ 0.17 at tol=1e-6, max_iter=400). Tightening both gets the max-norm residual
+     * below the test's own threshold. */
     int bad_steps = 0;
     for (int step = 0; step < 60; step++) {
-        int iters = ns3d_step(g, dt, 400, 1e-6);
+        int iters = ns3d_step(g, dt, 2000, 1e-9);
         if (iters < 0) {
             fprintf(stderr, "step %d: Poisson solve did not converge (ran %d iters)\n", step, -iters);
         }
