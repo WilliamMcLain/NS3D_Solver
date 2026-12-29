@@ -1,0 +1,11 @@
+*.o
+*.a
+*.vtk
+examples/duct_rotor_demo
+examples/duct_rotor_demo.exe
+tests/test_dense_small
+tests/test_dense_small.exe
+tests/test_divergence_free
+tests/test_divergence_free.exe
+tests/test_poisson_manufactured
+tests/test_poisson_manufactured.exe

@@ -1,0 +1,27 @@
+name: build-and-test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-test-gcc-clang:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        cc: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build library and examples
+        run: make CC=${{ matrix.cc }} all examples
+      - name: Run test suite
+        run: make CC=${{ matrix.cc }} test
+
+  build-test-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        run: |
+          make all examples
+          make test
