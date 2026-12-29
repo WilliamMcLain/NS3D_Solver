@@ -146,7 +146,7 @@ void ns3d_set_actuator_disk_z(NS3D_Grid *g, double cx, double cy, double cz,
                 double r2 = dx * dx + dy * dy;
                 if (r2 > r2max || NS3D_SOLID(g, i, j, k)) continue;
                 double r = sqrt(r2);
-                double idx = NS3D_IDX(g, i, j, k);
+                size_t idx = NS3D_IDX(g, i, j, k);
                 g->fz[idx] += fz_density;
                 if (r > 1e-9 && torque_nm != 0.0) {
                     /* Tangential force density at radius r that integrates (over the disk)
