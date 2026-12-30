@@ -6,6 +6,7 @@
  * Build: `make examples` from the repo root, then run `./examples/duct_rotor_demo`.
  */
 #include <math.h>
+#include <stddef.h>
 #include <stdio.h>
 
 #include "ns3d.h"
@@ -33,7 +34,8 @@ int main(void) {
      * ran over 10 minutes without completing, confirmed by actually watching it run). 1.5 N
      * on this coarser, better-clearance grid keeps the actuator disk's induced velocity (see
      * dt comment below) and the resulting Poisson RHS small enough for CG to converge quickly. */
-    ns3d_set_actuator_disk_z(g, cx, cy, cz, r_in * 0.97, 3 * h, 1.5 /* N */, 0.03 /* N m */);
+    double thrust_n = 1.5, torque_nm = 0.03;
+    double disk_radius = r_in * 0.97, disk_thickness = 3 * h;
 
     /* actuator-disk momentum theory: v_i = sqrt(T / (2*rho*A))
      * = sqrt(1.5 / (2*1.2*pi*(0.07*0.97)^2)) ~ 2.1 m/s, so dt = 1e-3 s keeps
@@ -41,8 +43,26 @@ int main(void) {
      * as it spins up. */
     double dt = ns3d_max_stable_dt(g, 0.0);   /* 0.0: just report, haven't stepped yet */
     dt = 1.0e-3;
+
+    /* Turning the disk on at full thrust from a standing start (as a previous version of this
+     * demo did) is an impulsive start: it diverged to NaN within one step even at this more
+     * modest thrust, confirmed by actually running it in CI. A linear ramp over the first
+     * RAMP_STEPS steps -- physically closer to a real rotor spinning up anyway -- gives the
+     * pressure solve a RHS that grows gradually instead of appearing at full strength in one
+     * step, which the sharper, more impulsive version couldn't handle. */
+    const int RAMP_STEPS = 30;
     int step, iters = 0;
-    for (step = 0; step < 150; step++) {
+    for (step = 0; step < 300; step++) {
+        double ramp = step < RAMP_STEPS ? (double)(step + 1) / RAMP_STEPS : 1.0;
+        for (int k = 0; k <= nz + 1; k++)
+            for (int j = 0; j <= ny + 1; j++)
+                for (int i = 0; i <= nx + 1; i++) {
+                    size_t idx = ns3d_index(g, i, j, k);
+                    g->fx[idx] = 0.0; g->fy[idx] = 0.0; g->fz[idx] = 0.0;
+                }
+        ns3d_set_actuator_disk_z(g, cx, cy, cz, disk_radius, disk_thickness,
+                                  ramp * thrust_n, ramp * torque_nm);
+
         iters = ns3d_step(g, dt, 1500, 1e-6);
         if (iters < 0) {
             fprintf(stderr, "step %d: Poisson solve did not converge (ran %d iters)\n", step, -iters);
