@@ -37,12 +37,20 @@ int main(void) {
     double thrust_n = 1.5, torque_nm = 0.03;
     double disk_radius = r_in * 0.97, disk_thickness = 3 * h;
 
-    /* actuator-disk momentum theory: v_i = sqrt(T / (2*rho*A))
-     * = sqrt(1.5 / (2*1.2*pi*(0.07*0.97)^2)) ~ 2.1 m/s, so dt = 1e-3 s keeps
-     * CFL = v_i*dt/h ~ 0.21, comfortably under 1 with margin for the flow accelerating further
-     * as it spins up. */
+    /* actuator-disk momentum theory gives an *average* induced velocity
+     * v_i = sqrt(T / (2*rho*A)) = sqrt(1.5 / (2*1.2*pi*(0.07*0.97)^2)) ~ 2.1 m/s, and dt=1e-3
+     * keeps CFL = v_i*dt/h ~ 0.21 for that average -- but the upwind advection scheme
+     * (ns3d_advect_diffuse.c) needs CFL <= 1 *locally*, and the velocity right at the sharp
+     * edge of the actuator disk's force field can run well above the area-averaged estimate.
+     * At dt=1e-3 this example diverged -- every step but the very first failed to converge,
+     * independent of the ramp or the thrust's magnitude, consistent with a local CFL
+     * violation right after the first corrected velocity field is fed into the next step's
+     * advection (confirmed by actually running it in CI, repeatedly, since there's no local
+     * compiler to catch it beforehand). The smaller test grids that do pass use dt=2e-4; using
+     * that same, proven-stable step size here too, rather than the average-CFL estimate's
+     * more optimistic 1e-3, removes the margin that was being eaten by the local spike. */
     double dt = ns3d_max_stable_dt(g, 0.0);   /* 0.0: just report, haven't stepped yet */
-    dt = 1.0e-3;
+    dt = 2.0e-4;
 
     /* Turning the disk on at full thrust from a standing start (as a previous version of this
      * demo did) is an impulsive start: it diverged to NaN within one step even at this more
@@ -52,7 +60,7 @@ int main(void) {
      * step, which the sharper, more impulsive version couldn't handle. */
     const int RAMP_STEPS = 30;
     int step, iters = 0;
-    for (step = 0; step < 300; step++) {
+    for (step = 0; step < 400; step++) {
         double ramp = step < RAMP_STEPS ? (double)(step + 1) / RAMP_STEPS : 1.0;
         for (int k = 0; k <= nz + 1; k++)
             for (int j = 0; j <= ny + 1; j++)

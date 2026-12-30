@@ -18,10 +18,16 @@
  *      zero over the fluid cells (the divergence theorem's statement that net volume flux
  *      through a closed, wall-bounded domain must be zero). b, built from a finite and
  *      generally non-zero div(u*), is made compatible by subtracting its own mean first.
- *   2. Gauge: p is warm-started from the previous step's pressure and CG never needs to
- *      invent a constant from nothing, so no explicit pinning of p at one cell is needed for
- *      convergence. This library does not fix the overall pressure level any other way,
- *      which is normal for incompressible flow with no absolute-pressure boundary condition.
+ *   2. Gauge: p is warm-started from the previous step's pressure, so CG never has to invent
+ *      a constant from nothing -- but across many steps that constant is otherwise free to
+ *      drift (any p + const solves the same equation equally well), and once it drifts far
+ *      from zero, the compact Laplacian stencil's cancellation in large, nearly-equal doubles
+ *      starts costing real precision. So every solve ends by subtracting p's own fluid-mean
+ *      (last few lines of ns3d__poisson_solve), pinning the level at ~0 without touching
+ *      grad(p) -- the only thing that's ever physically used -- at all. Found and added after
+ *      a larger example (examples/duct_rotor_demo.c) converged fine at step 0 but never again
+ *      from step 1 onward, independent of forcing magnitude: the one thing every failing step
+ *      had in common was a nonzero warm start.
  */
 #include <math.h>
 #include "ns3d_internal.h"
@@ -142,5 +148,41 @@ int ns3d__poisson_solve(NS3D_Grid *g, double dt, int max_iter, double tol) {
                 }
     }
     int converged = delta_new <= thresh2;
+
+    /* Pin the pressure gauge: only grad(p) is ever used (ns3d_project.c), so p's overall
+     * additive level is physically meaningless and nothing above fixes it -- CG just warm-
+     * starts from whatever g->p already holds. Left alone, that level is free to drift
+     * step to step (each step's solution is one of infinitely many p + constant), and once it
+     * drifts far from zero, the compact Laplacian stencil in ns3d_laplacian.c -- a difference
+     * of nearly-equal large numbers -- loses precision to floating-point cancellation, which
+     * degrades CG's own convergence. Confirmed via CI: examples/duct_rotor_demo.c's larger
+     * grid converged fine at step 0 (p starts at the all-zero default) and then never
+     * converged again from step 1 onward, independent of the actuator disk's forcing
+     * magnitude -- the one thing in common across every failing step is a nonzero warm-start
+     * carried over from the previous step. Subtracting p's own fluid-mean after every solve
+     * keeps its level at (approximately) zero without changing grad(p) at all (a uniform shift
+     * has zero gradient), so this cannot change any physical result -- only drift that was never
+     * physically meaningful is removed. */
+    {
+        double mean_p = 0.0;
+        int n = 0;
+        for (int k = 1; k <= g->nz; k++)
+            for (int j = 1; j <= g->ny; j++)
+                for (int i = 1; i <= g->nx; i++) {
+                    if (NS3D_SOLID(g, i, j, k)) continue;
+                    mean_p += p[NS3D_IDX(g, i, j, k)];
+                    n++;
+                }
+        if (n > 0) {
+            mean_p /= n;
+            for (int k = 1; k <= g->nz; k++)
+                for (int j = 1; j <= g->ny; j++)
+                    for (int i = 1; i <= g->nx; i++) {
+                        if (NS3D_SOLID(g, i, j, k)) continue;
+                        p[NS3D_IDX(g, i, j, k)] -= mean_p;
+                    }
+        }
+    }
+
     return converged ? iter : -iter;
 }
