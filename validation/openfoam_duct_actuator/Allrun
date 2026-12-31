@@ -1,0 +1,12 @@
+#!/bin/sh
+# Run from this directory, with an OpenFOAM environment sourced
+# (e.g. `. /opt/openfoam10/etc/bashrc`).
+set -e
+
+blockMesh
+topoSet
+simpleFoam
+
+# Sample axial velocity and pressure along the domain's centerline, from
+# inlet to outlet, for comparison against NS3D_Solver's output.
+postProcess -func "sample" -latestTime

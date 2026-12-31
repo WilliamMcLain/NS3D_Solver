@@ -124,6 +124,16 @@ duct wall reaction force and exit velocity, and writes a ParaView/VisIt-readable
 It's sized to finish in roughly a minute on a laptop; raise the grid resolution (`nx`/`ny`/`nz`)
 and `poisson_max_iter` for a finer, slower run.
 
+## Validation against OpenFOAM
+
+`validation/openfoam_duct_actuator/` is an OpenFOAM case with the same
+actuator-disk thrust and air properties as `examples/duct_rotor_demo.c`,
+checked against NS3D_Solver's own output via
+`validation/compare_ns3d_openfoam.py` in CI (`openfoam-validation` job). It's
+a loose, qualitative check (same order-of-magnitude induced velocity, correct
+pressure-jump sign) rather than a grid-matched one -- see
+`validation/README.md` for the exact scope.
+
 ## API
 
 See `include/ns3d.h` for the full public API (grid creation, geometry setters, the actuator

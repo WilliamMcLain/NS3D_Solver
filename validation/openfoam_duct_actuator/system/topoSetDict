@@ -1,0 +1,27 @@
+FoamFile
+{
+    version 2.0;
+    format ascii;
+    class dictionary;
+    object topoSetDict;
+}
+
+actions
+(
+    {
+        name    diskCells;
+        type    cellSet;
+        action  new;
+        source  cylinderToCell;
+        p1      (0.08 0.08 0.105);
+        p2      (0.08 0.08 0.135);
+        radius  0.06175;
+    }
+    {
+        name    diskZone;
+        type    cellZoneSet;
+        action  new;
+        source  setToCellZone;
+        set     diskCells;
+    }
+);

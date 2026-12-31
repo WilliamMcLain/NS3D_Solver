@@ -41,3 +41,32 @@ jobs:
         with:
           name: duct_rotor_demo-vtk
           path: duct_rotor_demo.vtk
+
+  openfoam-validation:
+    # Builds and runs validation/openfoam_duct_actuator (an OpenFOAM case with
+    # the same actuator-disk thrust/geometry as examples/duct_rotor_demo.c)
+    # and checks NS3D_Solver's and OpenFOAM's induced-flow physics agree
+    # qualitatively, via validation/compare_ns3d_openfoam.py. See
+    # validation/README.md for what this does and does not check.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenFOAM
+        run: |
+          sudo sh -c "wget -O - https://dl.openfoam.org/gpg.key > /etc/apt/trusted.gpg.d/openfoam.asc"
+          sudo add-apt-repository http://dl.openfoam.org/ubuntu
+          sudo apt-get update
+          sudo apt-get install -y openfoam10
+      - name: Build and run the NS3D duct/rotor example
+        run: |
+          make all examples
+          ./examples/duct_rotor_demo
+      - name: Run the OpenFOAM case
+        run: |
+          . /opt/openfoam10/etc/bashrc
+          cd validation/openfoam_duct_actuator
+          ./Allrun
+      - name: Compare NS3D_Solver and OpenFOAM
+        run: |
+          python3 validation/compare_ns3d_openfoam.py \
+            duct_rotor_demo.vtk validation/openfoam_duct_actuator
