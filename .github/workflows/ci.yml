@@ -53,8 +53,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install OpenFOAM
         run: |
+          # openfoam.org's apt repo only publishes packages for specific
+          # Ubuntu codenames (jammy/focal/...); `add-apt-repository`
+          # auto-detects *this runner's* codename, which fails once
+          # ubuntu-latest moves past the newest codename openfoam.org
+          # supports ("E: Unable to locate package openfoam10", seen in CI
+          # run 53039523342 on an ubuntu-latest reporting "resolute"). Pin
+          # explicitly to jammy, which the repo does serve, rather than
+          # trust auto-detection.
           sudo sh -c "wget -O - https://dl.openfoam.org/gpg.key > /etc/apt/trusted.gpg.d/openfoam.asc"
-          sudo add-apt-repository http://dl.openfoam.org/ubuntu
+          echo "deb http://dl.openfoam.org/ubuntu jammy main" | sudo tee /etc/apt/sources.list.d/openfoam.list
           sudo apt-get update
           sudo apt-get install -y openfoam10
       - name: Build and run the NS3D duct/rotor example
