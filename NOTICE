@@ -1,0 +1,10 @@
+NS3D_Solver
+Copyright (c) 2026 Will McLain
+
+Licensed under the MIT License (see LICENSE).
+
+This project has no runtime dependencies and bundles no third-party code.
+validation/openfoam_duct_actuator/ configures and drives OpenFOAM (an
+independent, GPL-licensed CFD package distributed separately by the OpenFOAM
+Foundation / OpenCFD) for comparison purposes only; no OpenFOAM source is
+vendored into this repository.

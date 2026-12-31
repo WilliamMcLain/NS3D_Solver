@@ -141,4 +141,8 @@ disk, stepping, diagnostics, VTK export). Everything in `src/ns3d_internal.h` is
 
 ## License
 
-MIT — see `LICENSE`.
+MIT — see `LICENSE` (and `NOTICE` for third-party/attribution notes).
+
+## Security
+
+See `SECURITY.md` to report a suspected vulnerability.

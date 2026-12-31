@@ -48,30 +48,27 @@ jobs:
     # and checks NS3D_Solver's and OpenFOAM's induced-flow physics agree
     # qualitatively, via validation/compare_ns3d_openfoam.py. See
     # validation/README.md for what this does and does not check.
+    #
+    # Runs inside OpenCFD's official OpenFOAM container instead of installing
+    # OpenFOAM via apt on the bare runner: two separate apt-install attempts
+    # (CI runs 53039523342, 53040225175) failed because the runner's own host
+    # OS package index uses an amd64v3 microarchitecture-tagged Packages
+    # file that openfoam.org's third-party repo doesn't publish (only plain
+    # amd64) -- a runner-image mismatch, not anything about OpenFOAM or
+    # NS3D_Solver itself. The container has its own normal Ubuntu rootfs, so
+    # this sidesteps that entirely rather than fighting the host's apt setup.
     runs-on: ubuntu-latest
+    container:
+      image: opencfd/openfoam-default:2312
     steps:
       - uses: actions/checkout@v4
-      - name: Install OpenFOAM
-        run: |
-          # openfoam.org's apt repo only publishes packages for specific
-          # Ubuntu codenames (jammy/focal/...); `add-apt-repository`
-          # auto-detects *this runner's* codename, which fails once
-          # ubuntu-latest moves past the newest codename openfoam.org
-          # supports ("E: Unable to locate package openfoam10", seen in CI
-          # run 53039523342 on an ubuntu-latest reporting "resolute"). Pin
-          # explicitly to jammy, which the repo does serve, rather than
-          # trust auto-detection.
-          sudo sh -c "wget -O - https://dl.openfoam.org/gpg.key > /etc/apt/trusted.gpg.d/openfoam.asc"
-          echo "deb http://dl.openfoam.org/ubuntu jammy main" | sudo tee /etc/apt/sources.list.d/openfoam.list
-          sudo apt-get update
-          sudo apt-get install -y openfoam10
       - name: Build and run the NS3D duct/rotor example
         run: |
+          apt-get update && apt-get install -y build-essential
           make all examples
           ./examples/duct_rotor_demo
       - name: Run the OpenFOAM case
         run: |
-          . /opt/openfoam10/etc/bashrc
           cd validation/openfoam_duct_actuator
           ./Allrun
       - name: Compare NS3D_Solver and OpenFOAM
